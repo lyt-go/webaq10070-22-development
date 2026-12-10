@@ -70,6 +70,7 @@ const navGroups: NavGroup[] = [
       { label: '环境变量', path: '/env_var' },
       { label: '镜像层', path: '/docker' },
       { label: '构建缓存', path: '/cache2' },
+      { label: '构建证据对比', path: '/docker/compare' },
     ],
   },
   {

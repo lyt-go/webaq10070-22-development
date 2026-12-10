@@ -6,6 +6,14 @@
         <p class="page-desc">{{ meta.desc }}</p>
       </div>
       <div class="page-actions">
+        <RouterLink
+          v-if="meta.key === 'docker'"
+          class="btn compare-entry-btn"
+          data-testid="docker-compare-entry"
+          to="/docker/compare"
+        >
+          两次构建证据对比
+        </RouterLink>
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
@@ -32,6 +40,9 @@
         </li>
       </ul>
     </details>
+
+    <!-- 部署验证模块：消费镜像层比较结果，完成带依据台账与缺项留痕的镜像版本核对 -->
+    <DeployEvidencePanel v-if="meta.key === 'deploy'" />
 
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
@@ -68,6 +79,14 @@
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
+            <RouterLink
+              v-if="meta.key === 'docker'"
+              class="link compare-row-link"
+              :data-testid="`compare-row-${row.id}`"
+              :to="`/docker/compare/${row.id}`"
+            >
+              证据对比
+            </RouterLink>
             <button
               v-for="action in meta.actions"
               :key="action"
@@ -112,7 +131,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 
 import {
   createEntry,
@@ -126,6 +145,13 @@ import {
 } from '@/api/local-service'
 import { listRows } from '@/data/local-store'
 import type { EntryRow } from '@/data/types'
+
+// 部署验证的依据核对面板只在 /deploy 需要，按需加载独立 chunk。
+const DeployEvidencePanel = defineAsyncComponent(() => import('@/views/DeployEvidencePanel.vue'))
+
+// 与 src/api/evidence-service.ts 的 ENTRIES_CHANGED_EVENT 保持一致；
+// 这里不直接引入比对服务，避免浏览任意工作台模块时提前加载比较领域资源。
+const ENTRIES_CHANGED_EVENT = 'build-trace-desk:entries-changed'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -276,5 +302,34 @@ async function reload() {
   }
 }
 
-onMounted(reload)
+function onEntriesChanged() {
+  void reload()
+}
+
+onMounted(() => {
+  window.addEventListener(ENTRIES_CHANGED_EVENT, onEntriesChanged)
+  void reload()
+})
+
+onUnmounted(() => {
+  window.removeEventListener(ENTRIES_CHANGED_EVENT, onEntriesChanged)
+})
 </script>
+
+<style scoped>
+.compare-entry-btn {
+  border-color: #175849;
+  color: #175849;
+  font-weight: 600;
+  background: #eef5ea;
+}
+.compare-entry-btn:hover {
+  background: #dce9cc;
+}
+.compare-row-link {
+  font-weight: 700;
+  color: #175849;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+</style>
